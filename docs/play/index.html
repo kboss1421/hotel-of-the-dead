@@ -694,12 +694,13 @@ if(!MAPS[MAP]){try{MAP=localStorage.getItem('hotd_map')}catch(e){}}
 if(!MAPS[MAP])MAP='hotel';
 const MODE=new URLSearchParams(location.search).get('mode')==='mp'?'mp':'zm';if(MODE==='mp'&&MAP==='hotel')MAP='royale';if(MODE==='zm'&&MAP==='colosseum')MAP='royale';
 const MPM=MODE==='mp';
+const BR=MPM&&new URLSearchParams(location.search).get('br')==='1'&&!/^(hotel|colosseum|skyline|frost|royale)$/.test(MAP);   // Battle Royale: a much bigger map (lib/hotd-plus2.js)
 // water is shallow enough to wade through, except the Castle Arena river in Zombies (its bridges are bought)
 const WADE=!(MAP==='royale'&&!MPM);
 const OPEN=MAP!=='hotel';
 try{best=+localStorage.getItem('hotd_best_'+MAP)||(MAP==='hotel'?+localStorage.getItem('hotd_best')||0:0)}catch(e){}
 let W=32,D=21,NF=6;
-if(MAP==='royale'){W=48;D=72;NF=1}else if(MAP==='skyline'){W=64;D=64;NF=1}else if(MAP==='frost'){W=72;D=56;NF=1}else if(MAP==='colosseum'){W=64;D=128;NF=1}else if(OPEN){W=88;D=68;NF=1}
+if(MAP==='royale'){W=48;D=72;NF=1}else if(MAP==='skyline'){W=64;D=64;NF=1}else if(MAP==='frost'){W=72;D=56;NF=1}else if(MAP==='colosseum'){W=64;D=128;NF=1}else if(OPEN){W=BR?168:88;D=BR?148:68;NF=1}
 const BOSS_F=OPEN?0:5;
 const BOSS_POS=MAP==='skyline'?[51.5,11.5]:MAP==='frost'?[35.5,50]:MAP==='manor'?[36,49]:MAP==='refinery'?[36,50]:MAP==='temple'?[36,9]:MAP==='nuketown'?[64.5,27.5]:MAP==='shipyard'?[58,9.5]:MAP==='oldtown'?[36.5,9]:MAP==='farm'?[36,9.5]:MAP==='downtown'?[32.5,9.5]:OPEN?[12,7]:[16,15];
 const surf=f=>f*4+1;
@@ -3373,7 +3374,7 @@ function buildRing(K,C,RX,RZ){const st=RING_STYLE[MAP]||{fence:'chain',props:['r
     hay:(x,z)=>{mark(x,z,x+1,z,T.SHELF);setH(0,x,z,1.1);setH(0,x+1,z,1.1);const h=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,1.9,SG(10)),LP(0xd8b860));h.rotation.z=Math.PI/2;h.position.set(x+1,S+.55,z+.5);K.grp.add(h)},
     container:(x,z)=>{if(!free(x,z,3))return;mark(x,z,x+4,z+1,T.HOUSE);const m=box(x,z,x+4,z+1,0,2.55,pick([0xb03a2a,0x2a5a9a,0x3a7a4a,0xd8a020]));m.scale.x-=.06},
     car:(x,z)=>{if(!free(x,z,3))return;mark(x,z,x+3,z+1,T.CAR);K.hset(x,z,x+3,z+1,1.6);const c=pick([0xb83a2a,0x2a4a8a,0xd8d8d0,0x2a2a2a]);if(REALISM){const v=realVehicle('sedan',c,3.9,1.8);v.position.set(x+2,S,z+1);K.grp.add(v);return}fb(x+2,S+.6,z+1,3.8,.7,1.8,c);fb(x+1.8,S+1.15,z+1,2,.5,1.6,0x223040)}};
-  let n=0;for(let i=0;i<900&&n<70;i++){const x=1+Math.floor(Math.random()*(W-2)),z=1+Math.floor(Math.random()*(D-2));if(!inRing(x,z)||!free(x,z,2))continue;
+  let n=0;for(let i=0;i<(BR?6000:900)&&n<(BR?420:70);i++){const x=1+Math.floor(Math.random()*(W-2)),z=1+Math.floor(Math.random()*(D-2));if(!inRing(x,z)||!free(x,z,2))continue;
     // keep the gaps in front of the old edge open so you can walk out into the ring
     if(x>=RX-2&&x<=W-RX+1&&z>=RZ-2&&z<=D-RZ+1)continue;prop[pick(st.props)](x,z);n++}}
 const GEN_BUILD={
@@ -3654,7 +3655,7 @@ function expandMap(){const st=EXPAND[MAP];if(!st)return;const g=grid[0],grp=floo
   for(const zn of ZONES){for(const[x,z]of zn.cells)ban(x,z,2);const r=zn.rect;for(let x=r[0];x<=r[2];x++)for(let z=r[1];z<=r[3];z++)ban(x,z,0)}
   const s0=mapStart();ban(Math.floor(s0[0]),Math.floor(s0[1]),5);const bp=BOSS_POS;ban(Math.floor(bp[0]),Math.floor(bp[1]),4);
   let placed=0;
-  for(let tries=0;tries<4000&&placed<st.n;tries++){const big=tries<1500,w=(big?6:5)+Math.floor(rnd2()*3),d=(big?5:4)+Math.floor(rnd2()*3),x0=2+Math.floor(rnd2()*(W-w-4)),z0=2+Math.floor(rnd2()*(D-d-4)),x1=x0+w,z1=z0+d;
+  for(let tries=0;tries<(BR?24000:4000)&&placed<st.n*(BR?9:1);tries++){const big=tries<1500,w=(big?6:5)+Math.floor(rnd2()*3),d=(big?5:4)+Math.floor(rnd2()*3),x0=2+Math.floor(rnd2()*(W-w-4)),z0=2+Math.floor(rnd2()*(D-d-4)),x1=x0+w,z1=z0+d;
     let ok=true;for(let x=x0-1;x<=x1+1&&ok;x++)for(let z=z0-1;z<=z1+1;z++){if(g[x+z*W]||bad[x+z*W]){ok=false;break}}if(!ok)continue;
     // door on the side facing the middle of the map; windows on the other sides
     const cx=(x0+x1)/2,cz=(z0+z1)/2,dx=W/2-cx,dz=D/2-cz,mx=Math.round(cx),mz=Math.round(cz);let doors,wins=[];
@@ -4040,7 +4041,8 @@ downtown(K){const{S,LP,glow,mark,hset,box,fb,cyl,lamp,crate,barrel,solidDisc,Z}=
   TOWN.perimeter(K,T.HOUSE,0);
   // skyline all around: tall towers with lit windows
   const lit=new THREE.MeshBasicMaterial({color:0xffe0a0}),dark=LP(0x2a3040);
-  for(let i=0;i<46;i++){let x,z;do{x=rnd(-70,W+70);z=rnd(-60,D+60)}while(x>-12&&x<W+12&&z>-12&&z<D+12);const w=rnd(8,16),d=rnd(8,16),h=rnd(18,60);
+  // (lib/hotd-towers.js replaces these with detailed towers unless ?noplus)
+  if(/noplus/.test(location.search))for(let i=0;i<46;i++){let x,z;do{x=rnd(-70,W+70);z=rnd(-60,D+60)}while(x>-12&&x<W+12&&z>-12&&z<D+12);const w=rnd(8,16),d=rnd(8,16),h=rnd(18,60);
     const t=new THREE.Mesh(geoBox,LP(pick([0x3a4050,0x4a4a58,0x5a5248,0x2e3440])));t.scale.set(w,h,d);t.position.set(x,S+h/2,z);K.grp.add(t);
     for(let k=0;k<10;k++){const wd=new THREE.Mesh(geoBox,Math.random()<.55?lit:dark);wd.scale.set(w*.9,.6,d*1.01);wd.position.set(x,S+rnd(2,h-2),z);K.grp.add(wd)}}
   // ---- DINER
@@ -4090,7 +4092,7 @@ downtown(K){const{S,LP,glow,mark,hset,box,fb,cyl,lamp,crate,barrel,solidDisc,Z}=
 // ================= ONLINE HUB CLIENT: parties, invites, matchmaking, private matches =================
 // The hub address is filled in when the game is published (Publish Update.bat). It can be overridden in localStorage 'hotd_hub'.
 const CLOUD_HUB=/*HUB*/'https://hotd-hub.onrender.com';
-const GAME_VERSION=/*VER*/'2026.10.20.1834';
+const GAME_VERSION=/*VER*/'2026.12.05.1642';
 const HUB={ws:null,uid:(()=>{try{return localStorage.getItem('hotd_uid')}catch(e){return null}})(),friend:null,party:null,online:[],n:0,mm:'idle',mmMode:'tdm',tries:0,invite:null,priv:{map:'nuketown',mode:'tdm',bots:10}};
 if(!HUB.uid){HUB.uid=Math.random().toString(36).slice(2,10)+Date.now().toString(36);try{localStorage.setItem('hotd_uid',HUB.uid)}catch(e){}}
 function hubBase(){let h='';try{h=localStorage.getItem('hotd_hub')||''}catch(e){}h=(h||CLOUD_HUB||'').trim().replace(/\/+$/,'');return h}
@@ -6649,5 +6651,16 @@ $('menuBtn').onclick=()=>goURL({map:MAP,mode:MODE,menu:MPM?'Mp':'Zm'});
 requestAnimationFrame(frame);
 window.G={renderLocker,lockCamo,shopPick,WSTAT,EV,awardBP,recordWin,weaponKill,shopBuy,shopEquip,claimEV,SKINS,fellOff,NET,unlock,achDone,netMsg,startOnline,MP,MPC,CLASSES,useStreak,startMP,damageBot,explode,scene,camera,ZONES,P,R,enemies,items,startGame,spawnZombie,spawnBoss,giveGun,unlocked,chooseFloor,interact,get state(){return state},set state(v){state=v},get boss(){return boss},arrive,update};
 </script>
+<script src="lib/hotd-plus.js?v=17"></script>
+<script src="lib/hotd-plus2.js?v=17"></script>
+<script src="lib/hotd-plus3.js?v=17"></script>
+<script src="lib/hotd-plus4.js?v=17"></script>
+<script src="lib/hotd-plus5.js?v=17"></script>
+<script src="lib/hotd-xmas.js?v=17"></script>
+<script src="lib/hotd-towers.js?v=17"></script>
+<script src="lib/hotd-xmas-hotel.js?v=17"></script>
+<script src="lib/hotd-life.js?v=18"></script>
+<script src="lib/hotd-impact.js?v=19"></script>
+<script src="lib/hotd-graphics.js?v=17"></script>
 </body>
 </html>
