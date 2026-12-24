@@ -442,6 +442,8 @@ body.touch #touchUI:not(.mp) .tb[data-t=emote]{left:50px}body.touch #touchUI:not
 <script src="lib/examples/js/utils/SkeletonUtils.js"></script>
 <script src="lib/examples/js/shaders/FXAAShader.js"></script>
 <script src="lib/examples/js/environments/RoomEnvironment.js"></script>
+<script src="lib/hotd-fx.js?v=13"></script><script src="lib/hotd-fsr.js?v=3"></script><script src="lib/hotd-taa.js?v=6"></script><script src="lib/hotd-ui.js?v=2"></script>
+<script src="lib/hotd-proc.js?v=7"></script>
 <script>
 'use strict';
 if(!window.THREE){document.body.innerHTML='<div style="padding:40px;font-family:monospace;color:#fff">Could not load the 3D engine. Grave Suite needs an internet connection the first time it loads (three.js from cdnjs).</div>';throw new Error('three missing');}
@@ -4092,7 +4094,7 @@ downtown(K){const{S,LP,glow,mark,hset,box,fb,cyl,lamp,crate,barrel,solidDisc,Z}=
 // ================= ONLINE HUB CLIENT: parties, invites, matchmaking, private matches =================
 // The hub address is filled in when the game is published (Publish Update.bat). It can be overridden in localStorage 'hotd_hub'.
 const CLOUD_HUB=/*HUB*/'https://hotd-hub.onrender.com';
-const GAME_VERSION=/*VER*/'2026.12.05.1642';
+const GAME_VERSION=/*VER*/'2026.12.24.1532';
 const HUB={ws:null,uid:(()=>{try{return localStorage.getItem('hotd_uid')}catch(e){return null}})(),friend:null,party:null,online:[],n:0,mm:'idle',mmMode:'tdm',tries:0,invite:null,priv:{map:'nuketown',mode:'tdm',bots:10}};
 if(!HUB.uid){HUB.uid=Math.random().toString(36).slice(2,10)+Date.now().toString(36);try{localStorage.setItem('hotd_uid',HUB.uid)}catch(e){}}
 function hubBase(){let h='';try{h=localStorage.getItem('hotd_hub')||''}catch(e){}h=(h||CLOUD_HUB||'').trim().replace(/\/+$/,'');return h}
@@ -6606,11 +6608,11 @@ function foliageUpdate(dt){FOL.u.time.value+=dt;if(P)FOL.u.pl.value.set(P.x,P.y,
   if(FOL.leafChunks)for(const lc of FOL.leafChunks){const dd=Math.hypot(lc.x-cx,lc.z-cz);lc.m.visible=dd<60;if(dd<60)lc.m.count=Math.max(1,Math.round(lc.m.userData.full*(dd<24?1:dd<42?.55:.3)))}}
 // ================= boot =================
 {const _mr=Math.random;if(OPEN)Math.random=seededRand('map-'+MAP);try{
-if(GEN[MAP]){buildGen();if(!MPM)buildItems();buildSpawnsOpen()}else if(MAP==='skyline'){buildSkyline();if(!MPM)buildItems();buildSpawnsOpen()}else if(MAP==='frost'){buildFrost();if(!MPM)buildItems();buildSpawnsOpen()}else if(OPEN){buildRoyale();if(!MPM)buildItems();buildSpawnsOpen()}else{buildGrids();buildWorld();buildCabin();buildItems();buildSpawns()}
+if(GEN[MAP]){buildGen();if(!MPM)buildItems();buildSpawnsOpen()}else if(MAP==='skyline'){buildSkyline();if(!MPM)buildItems();buildSpawnsOpen()}else if(MAP==='frost'){buildFrost();if(!MPM)buildItems();buildSpawnsOpen()}else if(OPEN){buildRoyale();if(!MPM)buildItems();buildSpawnsOpen()}else{buildGrids();if(window.HOTD_PROC)HOTD_PROC.apply();buildWorld();buildCabin();buildItems();buildSpawns()}
 }finally{Math.random=_mr}}
 applyLowCover();try{buildFoliage()}catch(e){console.warn('foliage',e)}
 if(MPM)mpOpenMap();
-buildMinimaps();setFloorLights(0);setupComposer();setupEnv();
+buildMinimaps();setFloorLights(0);setupComposer();if(window.HOTD_FX)try{HOTD_FX.post()}catch(e){console.warn('hotd-fx ssr',e)}if(window.HOTD_TAA)try{HOTD_TAA.init()}catch(e){console.warn('hotd-taa',e)}if(window.HOTD_FSR)try{HOTD_FSR.init()}catch(e){console.warn('hotd-fsr',e)}if(window.HOTD_UI)try{HOTD_UI.init()}catch(e){console.warn('hotd-ui',e)}setupEnv();
 P.yaw=0;
 if(MAP==='skyline'){camera.position.set(31.5,surf(0)+9,64);camera.lookAt(31.5,surf(0),31.5)}else if(MAP==='frost'){camera.position.set(36,6,36);camera.rotation.set(-.1,0,0)}else if(GEN[MAP]){const fx=36.5+(W-72)/2,fz=(D-56)/2;camera.position.set(fx,6,38+fz);camera.lookAt(fx,surf(0)+1,26+fz)}else if(OPEN){camera.position.set(24,8,62);camera.rotation.set(-.2,0,0)}else{camera.position.set(16,3.2,17);camera.rotation.set(-.08,0,0)}
 // map picker on the title screen
