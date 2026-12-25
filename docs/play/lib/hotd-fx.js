@@ -87,13 +87,17 @@
 
   // ------------------------------------------------------------------ planar reflection (Ultra / Cinematic)
   const PL={rt:null,cam:null,texM:new THREE.Matrix4(),u:null,on:false};
-  function planarInit(){if(PL.rt)return;const pr=renderer.getPixelRatio();
-    PL.rt=new THREE.WebGLRenderTarget(Math.max(2,innerWidth*pr*.5|0),Math.max(2,innerHeight*pr*.5|0),{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,type:THREE.HalfFloatType});
+  // reflection resolution follows Settings > Resolution: half on AUTO, 3/4 on HIGH, full on NATIVE / supersampling (capped at 1.0 pixel ratio x2)
+  function plK(){const m=window.HOTD_RES&&HOTD_RES.mode;return m==='native'||m==='ss15'||m==='ss2'?1:m==='high'?.75:.5}
+  function plSize(){const p=Math.min(renderer.getPixelRatio(),2)*plK();return[Math.max(2,innerWidth*p|0),Math.max(2,innerHeight*p|0)]}
+  FX.resizeRefl=function(){if(!PL.rt)return;const z=plSize();if(PL.rt.width===z[0]&&PL.rt.height===z[1])return;PL.rt.setSize(z[0],z[1]);FX.stats.refl=z;const r0=renderer.getRenderTarget();renderer.setRenderTarget(PL.rt);renderer.clear();renderer.setRenderTarget(r0)};
+  function planarInit(){if(PL.rt)return;const z0=plSize();
+    FX.stats.refl=z0;PL.rt=new THREE.WebGLRenderTarget(z0[0],z0[1],{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,type:THREE.HalfFloatType});
     // hotd-graphics raises anisotropy on every texture it finds and flags it for re-upload; a render target must never be re-uploaded
     PL.rt.texture.anisotropy=renderer.capabilities.getMaxAnisotropy();Object.defineProperty(PL.rt.texture,'needsUpdate',{set(){},get(){return false},configurable:true});
     PL.u={fxRefl:{value:PL.rt.texture},fxReflM:{value:PL.texM},fxReflK:{value:0}};PL.cam=camera.clone();
     {const r0=renderer.getRenderTarget();renderer.setRenderTarget(PL.rt);renderer.clear();renderer.setRenderTarget(r0)}   // allocate it now: sampling a never-drawn target makes three try to upload an empty image
-    addEventListener('resize',()=>{const p=renderer.getPixelRatio();PL.rt.setSize(Math.max(2,innerWidth*p*.5|0),Math.max(2,innerHeight*p*.5|0));const r0=renderer.getRenderTarget();renderer.setRenderTarget(PL.rt);renderer.clear();renderer.setRenderTarget(r0)})}
+    addEventListener('resize',()=>FX.resizeRefl())}
   function planarPatch(sh,k){planarInit();Object.assign(sh.uniforms,PL.u);
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 fxReflM;varying vec4 vFxR;')
       .replace('#include <project_vertex>','#include <project_vertex>\n{vec4 fw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nfw=instanceMatrix*fw;\n#endif\nvFxR=fxReflM*(modelMatrix*fw);}');

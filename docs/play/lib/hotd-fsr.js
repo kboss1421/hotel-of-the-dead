@@ -7,6 +7,7 @@
 
    Modes: OFF, ULTRA QUALITY 77%, QUALITY 67%, BALANCED 59%, PERFORMANCE 50% (per-axis render scale).
    Picked from Settings > Upscaling (applies at once), saved in localStorage 'hotd_fsr', or ?fsr=off|uq|q|b|p.
+   Settings > Sharpening (off/low/med/high, localStorage 'hotd_sharp', ?sharp=0..1) runs the RCAS pass at native res too when FSR is off.
    ?sharp=0..2 sets RCAS sharpening in stops (0 = strongest, default .25).
    Booted from the index.html boot line right after setupComposer(); wraps renderer.setPixelRatio / setSize,
    perfApply (the game's dynamic resolution) and frame (to present after the game has drawn). */
@@ -17,6 +18,11 @@
   const F=window.HOTD_FSR={modes:MODES,mode:'off',scale:1,full:1,ready:false};
   let stored='off';try{stored=localStorage.getItem('hotd_fsr')||'off'}catch(e){}
   const pick=k=>MODES.find(m=>m.k===k)||MODES[0];
+  // sharpening (RCAS) also runs at native resolution when FSR is off: undoes the softening from TAA / FXAA / motion blur
+  const SHM=[{k:'off',v:0,n:'OFF'},{k:'low',v:.45,n:'LOW'},{k:'med',v:.7,n:'MEDIUM'},{k:'high',v:.92,n:'HIGH'}];
+  let storedSh='med';try{storedSh=localStorage.getItem('hotd_sharp')||'med'}catch(e){}
+  const pickSh=k=>SHM.find(m=>m.k===k)||SHM[2];
+  F.sharpMode=pickSh(storedSh).k;
 
   const VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
   // ---- EASU-style edge-adaptive upscale (12 taps, Lanczos-2 approximation, dering clamp)
@@ -72,9 +78,10 @@ void main(){
   function sizeTargets(){
     const db=R.getDrawingBufferSize(new THREE.Vector2());lw=db.x|0;lh=db.y|0;fw=cv.width;fh=cv.height;
     if(src){src.dispose();src=null}if(mid){mid.dispose();mid=null}
-    if(F.scale>=1)return;
+    if(F.scale>=1&&!sharpV())return;
     src=new THREE.DataTexture(new Uint8Array(lw*lh*3),lw,lh,THREE.RGBFormat);
     src.unpackAlignment=1;src.minFilter=src.magFilter=THREE.NearestFilter;src.generateMipmaps=false;F.copied=false;
+    if(F.scale>=1){rcas.uniforms.src.value=src;rcas.uniforms.outSize.value.set(lw,lh);return}
     mid=new THREE.WebGLRenderTarget(fw,fh,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false});
     mid.texture.generateMipmaps=false;lockNU(mid.texture);
     easu.uniforms.src.value=src;easu.uniforms.inSize.value.set(lw,lh);
@@ -91,8 +98,16 @@ void main(){
   }
   F.set=function(k){const m=pick(k);F.mode=m.k;F.scale=m.s;try{localStorage.setItem('hotd_fsr',m.k)}catch(e){}if(F.ready)apply();label()};
 
+  function sharpV(){return F.sharpQ!=null?F.sharpQ:pickSh(F.sharpMode).v}
   function present(){
-    if(F.scale>=1||!src)return;
+    if(F.scale>=1){   // native: sharpen only
+      if(!sharpV()){if(src)sizeTargets();return}
+      const db=R.getDrawingBufferSize(new THREE.Vector2());if(!src||(db.x|0)!==lw||(db.y|0)!==lh)sizeTargets();if(!src)return;
+      rcas.uniforms.sharp.value=sharpV();
+      const ac=R.autoClear;R.autoClear=false;R.setRenderTarget(null);R.copyFramebufferToTexture(new THREE.Vector2(0,0),src);if(!F.copied){F.copied=true;lockNU(src)}
+      quad.material=rcas;R.render(qs,qc);R.autoClear=ac;return;
+    }
+    if(!src)return;rcas.uniforms.sharp.value=sharpV();
     const db=R.getDrawingBufferSize(new THREE.Vector2());if((db.x|0)!==lw||(db.y|0)!==lh||cv.width!==fw||cv.height!==fh)sizeTargets();if(!src)return;
     const ac=R.autoClear,tm=R.toneMapping;R.autoClear=false;
     R.setRenderTarget(null);R.copyFramebufferToTexture(new THREE.Vector2(0,0),src);if(!F.copied){F.copied=true;lockNU(src)}
@@ -102,12 +117,15 @@ void main(){
     R.autoClear=ac;R.toneMapping=tm;
   }
 
-  function label(){const b=document.getElementById('fsrBtn');if(b)b.textContent=pick(F.mode).n}
+  function label(){const b=document.getElementById('fsrBtn');if(b)b.textContent=pick(F.mode).n;const c=document.getElementById('sharpBtn');if(c)c.textContent=pickSh(F.sharpMode).n}
+  F.setSharp=function(k){F.sharpMode=pickSh(k).k;F.sharpQ=null;try{localStorage.setItem('hotd_sharp',F.sharpMode)}catch(e){}if(F.ready)sizeTargets();label()};
   function addButton(){
     const q=document.getElementById('qBtn');if(!q||document.getElementById('fsrBtn'))return;
     const row=document.createElement('div');row.className='row';row.innerHTML='Upscaling <button class="btn" id="fsrBtn" style="font-size:10px;padding:8px 12px"></button>';
     q.parentNode.after(row);const b=row.querySelector('button');
-    b.onclick=()=>{const i=MODES.findIndex(m=>m.k===F.mode);F.set(MODES[(i+1)%MODES.length].k)};label();
+    b.onclick=()=>{const i=MODES.findIndex(m=>m.k===F.mode);F.set(MODES[(i+1)%MODES.length].k)};
+    const r2=document.createElement('div');r2.className='row';r2.innerHTML='Sharpening <button class="btn" id="sharpBtn" style="font-size:10px;padding:8px 12px"></button>';
+    row.after(r2);r2.querySelector('button').onclick=()=>{const i=SHM.findIndex(m=>m.k===F.sharpMode);F.setSharp(SHM[(i+1)%SHM.length].k)};label();
   }
 
   F.init=function(){
@@ -115,8 +133,8 @@ void main(){
     const m=pick((Q.get('fsr')||stored||'off').toLowerCase());F.mode=m.k;F.scale=m.s;
     F.full=R.getPixelRatio();
     easu=new THREE.ShaderMaterial({uniforms:{src:{value:null},inSize:{value:new THREE.Vector2()}},vertexShader:VS,fragmentShader:EASU,depthTest:false,depthWrite:false,toneMapped:false});
-    const sh=Q.has('sharp')?Math.max(0,Math.min(2,+Q.get('sharp')||0)):.25;
-    rcas=new THREE.ShaderMaterial({uniforms:{src:{value:null},outSize:{value:new THREE.Vector2()},sharp:{value:Math.pow(2,-sh)}},vertexShader:VS,fragmentShader:RCAS,depthTest:false,depthWrite:false,toneMapped:false});
+    if(Q.has('sharp'))F.sharpQ=Math.max(0,Math.min(1,+Q.get('sharp')||0));   // ?sharp=0..1 (0 = off)
+    rcas=new THREE.ShaderMaterial({uniforms:{src:{value:null},outSize:{value:new THREE.Vector2()},sharp:{value:sharpV()}},vertexShader:VS,fragmentShader:RCAS,depthTest:false,depthWrite:false,toneMapped:false});
     qs=new THREE.Scene();qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),easu);quad.frustumCulled=false;qs.add(quad);
     // the game (and its dynamic-resolution scaler) ask for a pixel ratio: render at that times the FSR scale
     const sp=R.setPixelRatio.bind(R),ss=R.setSize.bind(R);

@@ -63,7 +63,7 @@ body:not(.touch) #weapon{right:20px;bottom:20px;padding:12px 16px 12px 70px;bord
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,S,S);g.save();rr(0,0,S,S,rad);g.clip();
     g.fillStyle='rgba(7,9,13,.86)';g.fillRect(0,0,S,S);
     const across=(typeof OPEN!=='undefined'&&OPEN)?52:24,z=S/(across*MS);
-    g.save();g.translate(r,r);g.rotate(P.yaw);g.scale(z,z);g.imageSmoothingEnabled=false;g.globalAlpha=.95;g.drawImage(mm,-P.x*MS,-P.z*MS);g.restore();g.globalAlpha=1;
+    g.save();g.translate(r,r);g.rotate(P.yaw);g.scale(z,z);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.globalAlpha=.95;g.drawImage(mm,-P.x*MS,-P.z*MS);g.restore();g.globalAlpha=1;
     // view cone
     const cone=g.createRadialGradient(r,r,0,r,r,r*.95);cone.addColorStop(0,'rgba(255,255,255,.22)');cone.addColorStop(1,'rgba(255,255,255,0)');
     g.fillStyle=cone;g.beginPath();g.moveTo(r,r);g.arc(r,r,r*.95,-Math.PI/2-.55,-Math.PI/2+.55);g.closePath();g.fill();
